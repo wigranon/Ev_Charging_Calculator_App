@@ -72,6 +72,8 @@ select.field{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 14px;min-height:36px;font-weight:500}
 .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+#quick{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+#quick .chip{padding:6px 0;text-align:center;font-size:14px}
 
 .seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--track);border-radius:12px;padding:3px;gap:2px}
 .seg button{border:0;background:transparent;border-radius:9px;min-height:40px;font-weight:500;color:var(--muted)}
@@ -192,8 +194,10 @@ select.field{appearance:none;-webkit-appearance:none;background-image:linear-gra
   <main id="viewAc" hidden>
     <section class="card" aria-label="สรุปการเติม AC">
       <span class="lbl">จำนวนที่จะเติม</span>
-      <p style="font-weight:600;font-size:16px" id="acInfo"></p>
-      <button type="button" class="btn" id="goCalc" style="margin-top:10px;width:100%">แก้จำนวนที่เติมที่หน้าคำนวณ</button>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px">
+        <p style="font-weight:600;font-size:16px" id="acInfo"></p>
+        <button type="button" class="btn" id="goCalc" style="min-height:36px;padding:0 12px;font-size:13px">แก้จำนวนที่เติม</button>
+      </div>
     </section>
 
     <section class="card" aria-label="เวลาชาร์จ AC">
