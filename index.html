@@ -135,9 +135,12 @@ select.field{appearance:none;-webkit-appearance:none;background-image:linear-gra
   <!-- ===== หน้าคำนวณ ===== -->
   <main id="viewCalc">
     <section class="card" aria-label="รุ่นรถ">
-      <label class="lbl" for="car">รุ่นรถ</label>
-      <select class="field" id="car"></select>
-      <p class="sub" id="carInfo"></p>
+      <label class="lbl" id="carLbl" for="car">รุ่นรถ</label>
+      <select class="field" id="car" style="margin-bottom:10px"></select>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px">
+        <p class="sub" id="carInfo" style="margin:0"></p>
+        <button type="button" class="btn" id="carToggle" style="min-height:36px;padding:0 12px;font-size:13px"></button>
+      </div>
     </section>
 
     <section class="card" aria-label="จำนวนที่เติม">
@@ -396,6 +399,10 @@ select.field{appearance:none;-webkit-appearance:none;background-image:linear-gra
     if(document.activeElement!==$('startH')&&document.activeElement!==$('startM')){$('startH').value=sv.slice(0,2);$('startM').value=sv.slice(3,5);}
     $('startNow').setAttribute('aria-pressed',String(S.startMode!=='custom'));
     $('title').textContent=c.name;
+    var carOpen=S.carOpen!==false;
+    $('car').hidden=!carOpen; $('carLbl').hidden=!carOpen;
+    $('carToggle').textContent=carOpen?'ซ่อน':'เปลี่ยนรุ่นรถ';
+    $('carToggle').setAttribute('aria-expanded',String(carOpen));
     $('acInfo').textContent='เติม '+r1(S.pct)+'% ('+fmt(r.kwh,1)+' kWh) วิ่งได้ระยะทาง '+fmt(r.km,0)+' กม.';
     $('cmpInfo').textContent=c.name+' · เติม '+r1(S.pct)+'% ('+fmt(r.kwh,1)+' kWh ≈ '+fmt(r.km,0)+' กม.) · เรท '+(per==='on'?'On-Peak':'Off-Peak');
     $('carInfo').textContent='แบต '+fmt(num(c.kwh),1)+' kWh · วิ่งได้ '+fmt(num(c.range),0)+' กม.'+(num(c.range)>0?' · '+fmt(num(c.kwh)/num(c.range)*100,1)+' kWh/100 กม.':'');
@@ -489,7 +496,8 @@ select.field{appearance:none;-webkit-appearance:none;background-image:linear-gra
   function bind(){
     var opts=function(n){var s='';for(var i=0;i<n;i++){var v=('0'+i).slice(-2);s+='<option value="'+v+'">'+v+'</option>'}return s};
     $('startH').innerHTML=opts(24); $('startM').innerHTML=opts(60);
-    $('car').addEventListener('change',function(e){S.carId=e.target.value;syncInputs();update()});
+    $('car').addEventListener('change',function(e){S.carId=e.target.value;S.carOpen=false;syncInputs();update()});
+    $('carToggle').addEventListener('click',function(){S.carOpen=!(S.carOpen!==false);update()});
     $('station').addEventListener('change',function(e){S.stationId=e.target.value;update()});
     $('slider').addEventListener('input',function(e){S.pct=num(e.target.value);syncInputs('slider');update()});
     $('pctIn').addEventListener('input',function(e){S.pct=clamp(num(e.target.value),0,100);syncInputs('pct');update()});
