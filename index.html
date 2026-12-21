@@ -205,6 +205,8 @@ select.field{appearance:none;-webkit-appearance:none;background-image:linear-gra
 
     <section class="card" aria-label="เวลาชาร์จ AC">
       <h2 class="h2">เวลาชาร์จ AC</h2>
+      <div class="time" id="acTime">—</div>
+      <p class="note" id="acNote"></p>
       <div class="chips" id="acChips"></div>
       <div class="acrow">
         <div class="unit"><input class="field" id="acKw" type="number" inputmode="decimal" min="0.5" step="any" aria-label="กำลังชาร์จ AC (kW)"><span>kW</span></div>
@@ -214,8 +216,6 @@ select.field{appearance:none;-webkit-appearance:none;background-image:linear-gra
         <div style="flex:1"><span class="lbl" id="startLbl">เริ่มชาร์จเวลา (24 ชม.)</span><div class="tsel" role="group" aria-labelledby="startLbl"><select class="field" id="startH" aria-label="ชั่วโมง"></select><b>.</b><select class="field" id="startM" aria-label="นาที"></select><span>น.</span></div></div>
         <button type="button" class="chip" id="startNow" style="min-height:46px" aria-pressed="true">ตอนนี้</button>
       </div>
-      <div class="time" id="acTime">—</div>
-      <p class="note" id="acNote"></p>
     </section>
 
   </main>
