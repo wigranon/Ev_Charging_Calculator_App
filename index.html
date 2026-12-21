@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>คำนวณค่าไฟ EV</title>
+<meta name="theme-color" content="#0b7f8c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ค่าไฟ EV">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: one phone column, battery gauge is the hero, bottom tab bar */
+  --bg:#e9f0ef; --surface:#ffffff; --ink:#0e2a2f; --muted:#587176; --line:#d3e0df; --track:#dce8e7;
+  --accent:#0b7f8c; --accent-ink:#ffffff; --on:#d4730a; --off:#2579c9; --good:#15885a;
+  --display:'Bai Jamjuree','IBM Plex Sans Thai',system-ui,sans-serif;
+  --body:'IBM Plex Sans Thai','Noto Sans Thai',system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0a1719; --surface:#112326; --ink:#e4f0ef; --muted:#8fa9ad; --line:#23393d; --track:#1b3135;
+    --accent:#3cc1cf; --accent-ink:#04282d; --on:#f3a043; --off:#6fb2f0; --good:#4cd08d; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0a1719; --surface:#112326; --ink:#e4f0ef; --muted:#8fa9ad; --line:#23393d; --track:#1b3135;
+  --accent:#3cc1cf; --accent-ink:#04282d; --on:#f3a043; --off:#6fb2f0; --good:#4cd08d; color-scheme:dark;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box;margin:0}
+html,body{min-height:100%}
+body{background:var(--bg);color:var(--ink);font:400 15px/1.5 var(--body);-webkit-text-size-adjust:100%;font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.app{max-width:480px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 16px calc(92px + env(safe-area-inset-bottom))}
+[hidden]{display:none!important}
+
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:4px 2px 6px}
+.eyebrow{font-size:13px;color:var(--muted);letter-spacing:.02em}
+h1{font:700 26px/1.15 var(--display);text-wrap:balance}
+.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 11px;font-size:13px;font-weight:500;white-space:nowrap}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--on)}
+.pill.off i{background:var(--off)}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:12px}
+.lbl{display:block;font-size:13px;font-weight:500;color:var(--muted);margin-bottom:6px}
+.field{width:100%;min-height:46px;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:8px 12px;font-size:16px}
+select.field{appearance:none;-webkit-appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 20px) 20px,calc(100% - 15px) 20px;background-size:5px 5px;background-repeat:no-repeat;padding-right:36px}
+.sub{font-size:13px;color:var(--muted);margin-top:8px}
+
+.bigrow{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.pct{font:700 48px/1 var(--display)}
+.pct small{font-size:22px;margin-left:2px}
+.gaugeWrap{position:relative;display:flex;align-items:center;margin-top:14px}
+.gauge{flex:1;height:58px;border:2px solid var(--ink);border-radius:13px;padding:4px;background:var(--surface)}
+.track{position:relative;height:100%;border-radius:8px;background:var(--track);overflow:hidden}
+.fill{position:absolute;inset:0 auto 0 0;width:50%;background:linear-gradient(90deg,var(--accent),color-mix(in srgb,var(--accent) 65%,#a6ee9c));transition:width .12s}
+.ticks{position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(25% - 2px),var(--surface) calc(25% - 2px),var(--surface) 25%);opacity:.75}
+.nub{width:7px;height:24px;border-radius:0 5px 5px 0;background:var(--ink)}
+.slider{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.gaugeWrap:focus-within .gauge{outline:3px solid var(--accent);outline-offset:2px}
+.scale{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin:6px 8px 0 4px}
+.pair{display:grid;grid-template-columns:1fr 28px 1fr;align-items:end;gap:6px;margin-top:14px}
+.pair .arrow{height:46px;display:grid;place-items:center;color:var(--muted);font-size:18px}
+.unit{position:relative}
+.unit .field{padding-right:46px;font-weight:600;font-size:18px}
+.unit span{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--muted);pointer-events:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 14px;min-height:36px;font-weight:500}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+
+.seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--track);border-radius:12px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;border-radius:9px;min-height:40px;font-weight:500;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgb(0 0 0 / .15)}
+
+.result{border:2px solid var(--accent)}
+.cost{font:700 60px/1.05 var(--display);margin-top:10px;letter-spacing:-.01em}
+.cost small{font-size:22px;margin-right:4px;font-weight:600;color:var(--muted)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin-top:14px;padding-top:14px;border-top:1px dashed var(--line)}
+.stat dt{font-size:12.5px;color:var(--muted)}
+.stat dd{font-weight:600;font-size:16px}
+.time{font:700 34px/1.15 var(--display);margin-top:8px}
+.note{font-size:13px;color:var(--muted);margin-top:6px}
+.acrow{display:flex;gap:8px;align-items:center;margin-top:12px}
+.acrow .unit{width:130px;flex:none}
+.tsel{display:flex;align-items:center;gap:8px}
+.tsel .field{flex:1;text-align-last:center;font-weight:600;font-size:18px;padding-left:12px;padding-right:30px}
+.tsel b{font-size:20px}
+.tsel span{color:var(--muted);font-size:14px}
+.h2{font:600 17px/1.3 var(--display)}
+.rows{display:grid;gap:8px;margin-top:12px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 12px}
+.row[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.row b{display:block;font-weight:600;line-height:1.3}
+.row em{font-style:normal;font-size:12.5px;color:var(--muted)}
+.row .amt{font:700 19px var(--display);white-space:nowrap}
+.tag{display:inline-block;font-size:11.5px;font-weight:600;background:var(--good);color:var(--surface);border-radius:6px;padding:0 6px;margin-left:6px;vertical-align:1px}
+.dc{font-size:11.5px;font-weight:600;border:1px solid var(--line);border-radius:6px;padding:0 5px;margin-right:6px;color:var(--muted)}
+
+.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabs div{max-width:480px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr)}
+.tabs button{border:0;background:transparent;min-height:60px;display:grid;place-items:center;gap:0;font-size:12px;white-space:nowrap;font-weight:500;color:var(--muted)}
+.tabs button[aria-current="page"]{color:var(--accent)}
+.tabs svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+.cfg{display:grid;gap:12px;margin-top:12px}
+.cfg .card{margin:0}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.cardhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.cardhead .lbl{margin:0}
+.btn{border:1px solid var(--line);background:var(--bg);border-radius:12px;min-height:44px;padding:0 16px;font-weight:600}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);width:100%}
+.btn.del{min-height:36px;padding:0 12px;color:#c0392b;font-weight:500;font-size:13px}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.help{font-size:13.5px;color:var(--muted);line-height:1.6}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div>
+      <p class="eyebrow">คำนวณค่าไฟรถ EV</p>
+      <h1 id="title">Aion UT 500</h1>
+    </div>
+    <span class="pill" id="badge"><i></i><span>On-Peak</span></span>
+  </header>
+
+  <!-- ===== หน้าคำนวณ ===== -->
+  <main id="viewCalc">
+    <section class="card" aria-label="รุ่นรถ">
+      <label class="lbl" for="car">รุ่นรถ</label>
+      <select class="field" id="car"></select>
+      <p class="sub" id="carInfo"></p>
+    </section>
+
+    <section class="card" aria-label="จำนวนที่เติม">
+      <div class="bigrow">
+        <div class="pct" id="pctBig">50<small>%</small></div>
+        <div style="text-align:right"><div style="font-weight:600" id="kwhBig">30 kWh</div><div class="sub" style="margin:0" id="kmBig">≈ 250 กม.</div></div>
+      </div>
+      <div class="gaugeWrap">
+        <div class="gauge"><div class="track"><div class="fill" id="fill"></div><div class="ticks"></div></div></div>
+        <div class="nub"></div>
+        <input class="slider" id="slider" type="range" min="0" max="100" step="1" value="50" aria-label="ปรับเปอร์เซ็นต์แบตที่จะเติม">
+      </div>
+      <div class="scale" aria-hidden="true"><span>0</span><span>25</span><span>50</span><span>75</span><span>100%</span></div>
+
+      <div class="pair">
+        <div>
+          <label class="lbl" for="pctIn">เติมแบต</label>
+          <div class="unit"><input class="field" id="pctIn" type="number" inputmode="decimal" min="0" max="100" step="any"><span>%</span></div>
+        </div>
+        <div class="arrow" aria-hidden="true">⇄</div>
+        <div>
+          <label class="lbl" for="kmIn">หรือระยะทาง</label>
+          <div class="unit"><input class="field" id="kmIn" type="number" inputmode="decimal" min="0" step="any"><span>กม.</span></div>
+        </div>
+      </div>
+      <div class="chips" id="quick"></div>
+    </section>
+
+    <section class="card result" id="resultCard" aria-label="ค่าไฟ">
+      <label class="lbl" for="station">ปั๊ม / เครือข่าย</label>
+      <select class="field" id="station"></select>
+      <div class="cost" aria-live="polite"><small>฿</small><span id="cost">0.00</span></div>
+      <dl class="stats">
+        <div class="stat"><dt>เรทค่าไฟ</dt><dd id="sRate"></dd></div>
+        <div class="stat"><dt>เติมเข้าแบต</dt><dd id="sKwh"></dd></div>
+        <div class="stat"><dt>ค่าไฟต่อกิโลเมตร</dt><dd id="sPerKm"></dd></div>
+        <div class="stat"><dt>kWh ที่คิดเงิน</dt><dd id="sBilled"></dd></div>
+      </dl>
+    </section>
+
+    <section class="card" aria-label="ช่วงเวลา">
+      <span class="lbl">ช่วงเวลาชาร์จ</span>
+      <div class="seg" id="seg">
+        <button type="button" data-p="auto">อัตโนมัติ</button>
+        <button type="button" data-p="on">On-Peak</button>
+        <button type="button" data-p="off">Off-Peak</button>
+      </div>
+      <p class="sub" id="periodHint"></p>
+    </section>
+
+  </main>
+
+  <!-- ===== หน้าเวลาชาร์จ AC ===== -->
+  <main id="viewAc" hidden>
+    <section class="card" aria-label="สรุปการเติม AC">
+      <span class="lbl">จำนวนที่จะเติม</span>
+      <p style="font-weight:600;font-size:16px" id="acInfo"></p>
+      <button type="button" class="btn" id="goCalc" style="margin-top:10px;width:100%">แก้จำนวนที่เติมที่หน้าคำนวณ</button>
+    </section>
+
+    <section class="card" aria-label="เวลาชาร์จ AC">
+      <h2 class="h2">เวลาชาร์จ AC</h2>
+      <div class="chips" id="acChips"></div>
+      <div class="acrow">
+        <div class="unit"><input class="field" id="acKw" type="number" inputmode="decimal" min="0.5" step="any" aria-label="กำลังชาร์จ AC (kW)"><span>kW</span></div>
+        <span class="sub" style="margin:0">กำหนดเอง</span>
+      </div>
+      <div class="acrow" style="align-items:flex-end;margin-top:14px">
+        <div style="flex:1"><span class="lbl" id="startLbl">เริ่มชาร์จเวลา (24 ชม.)</span><div class="tsel" role="group" aria-labelledby="startLbl"><select class="field" id="startH" aria-label="ชั่วโมง"></select><b>.</b><select class="field" id="startM" aria-label="นาที"></select><span>น.</span></div></div>
+        <button type="button" class="chip" id="startNow" style="min-height:46px" aria-pressed="true">ตอนนี้</button>
+      </div>
+      <div class="time" id="acTime">—</div>
+      <p class="note" id="acNote"></p>
+    </section>
+
+  </main>
+
+  <!-- ===== หน้าเทียบราคา ===== -->
+  <main id="viewCompare" hidden>
+    <section class="card" aria-label="สรุปการเติม">
+      <h2 class="h2">เทียบราคาทุกปั๊ม</h2>
+      <p class="sub" id="cmpInfo"></p>
+    </section>
+    <section class="card" aria-label="รายการปั๊ม">
+      <div class="rows" id="compare" style="margin-top:0"></div>
+      <p class="note">แตะปั๊มเพื่อเลือก แล้วกลับไปหน้าคำนวณ</p>
+    </section>
+  </main>
+
+  <!-- ===== หน้าตั้งค่า ===== -->
+  <main id="viewSetup" hidden>
+    <p class="sub">แก้ไขแล้วบันทึกอัตโนมัติในเครื่องนี้</p>
+
+    <div class="cardhead" style="margin-top:16px"><h2 class="h2">รุ่นรถ</h2></div>
+    <div class="cfg" id="carList"></div>
+    <button class="btn primary" type="button" id="addCar" style="margin-top:12px">+ เพิ่มรุ่นรถ</button>
+
+    <div class="cardhead" style="margin-top:28px"><h2 class="h2">ปั๊ม / เรทค่าไฟ (บาทต่อหน่วย)</h2></div>
+    <div class="cfg" id="stList"></div>
+    <button class="btn primary" type="button" id="addSt" style="margin-top:12px">+ เพิ่มปั๊ม</button>
+
+    <div class="cardhead" style="margin-top:28px"><h2 class="h2">การชาร์จ</h2></div>
+    <div class="card" style="margin-top:0">
+      <div class="g3">
+        <div><label class="lbl" for="setAcKw">กำลัง AC เริ่มต้น (kW)</label><input class="field" id="setAcKw" type="number" inputmode="decimal" step="any"></div>
+        <div><label class="lbl" for="setEffAC">ประสิทธิภาพ AC (%)</label><input class="field" id="setEffAC" type="number" inputmode="decimal" step="any"></div>
+        <div><label class="lbl" for="setEffDC">ประสิทธิภาพ DC (%)</label><input class="field" id="setEffDC" type="number" inputmode="decimal" step="any"></div>
+      </div>
+      <p class="note">ประสิทธิภาพ 90% หมายถึงไฟจากมิเตอร์ 100 หน่วย เข้าแบตจริง 90 หน่วย ค่าไฟจึงสูงกว่าที่เติมเข้าแบต</p>
+    </div>
+
+    <div class="card">
+      <h2 class="h2">ติดตั้งบนมือถือ</h2>
+      <p class="help" style="margin-top:6px">iPhone: เปิดใน Safari แล้วกด แชร์ → เพิ่มลงหน้าจอโฮม<br>Android: เปิดใน Chrome แล้วกด ⋮ → เพิ่มลงหน้าจอหลัก</p>
+    </div>
+    <button class="btn" type="button" id="reset" style="width:100%;margin-top:12px">คืนค่าเริ่มต้นทั้งหมด</button>
+  </main>
+</div>
+
+<nav class="tabs" aria-label="เมนูหลัก"><div>
+  <button type="button" data-tab="ac">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>เวลาชาร์จ AC</span>
+  </button>
+  <button type="button" data-tab="calc" aria-current="page">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span>คำนวณ</span>
+  </button>
+  <button type="button" data-tab="setup">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>ตั้งค่า</span>
+  </button>
+  <button type="button" data-tab="compare">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg><span>เทียบราคา</span>
+  </button>
+</div></nav>
+
+<script>
+(function(){
+  var KEY='evcalc.v1';
+  var $=function(id){return document.getElementById(id)};
+  var esc=function(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+  var num=function(v){var x=parseFloat(v);return isFinite(x)?x:0};
+  var clamp=function(x,a,b){return Math.min(b,Math.max(a,x))};
+  var r1=function(x){return String(Math.round(x*10)/10)};
+  var fmt=function(x,d){return x.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})};
+  var uid=function(p){return p+Date.now().toString(36)+Math.floor(Math.random()*1e3).toString(36)};
+
+  function presetCars(){
+    return [
+      {id:'p1',name:'BYD Dolphin Standard Range',kwh:50.25,range:435,acMax:''},
+      {id:'p2',name:'BYD Dolphin Extended Range',kwh:60.48,range:490,acMax:''},
+      {id:'p3',name:'MG4 Standard Range (D) รุ่นประกอบไทย/เดิม',kwh:50,range:424,acMax:''},
+      {id:'p4',name:'MG4 Standard Range (D) โฉม MY2026',kwh:50,range:450,acMax:''},
+      {id:'p5',name:'MG4 Long Range (D/V)',kwh:64,range:540,acMax:''},
+      {id:'p6',name:'MG4 XPOWER',kwh:64,range:480,acMax:''},
+      {id:'p7',name:'MG4 Long Range (X) โฉม MY2026',kwh:62.2,range:540,acMax:''},
+      {id:'p8',name:'Deepal S07 (SUV)',kwh:66.8,range:485,acMax:''},
+      {id:'p9',name:'Deepal L07 (Sedan)',kwh:66.8,range:540,acMax:''}
+    ];
+  }
+  function defaults(){
+    return {
+      cars:[
+        {id:'c1',name:'Aion UT 500',kwh:60,range:500,acMax:''},
+        {id:'c2',name:'Aion UT 420',kwh:50,range:420,acMax:''}
+      ].concat(presetCars()),
+      stations:[
+        {id:'s1',name:'EV Station PluZ (ปตท. OR) 40–180 kW',type:'DC',on:7.40,off:6.10},
+        {id:'s2',name:'EV Station PluZ EV Hub 180–480 kW',type:'DC',on:7.90,off:6.60},
+        {id:'s3',name:'PEA VOLTA ต่ำกว่า 50 kW',type:'DC',on:5.90,off:4.90},
+        {id:'s4',name:'PEA VOLTA 50–299 kW',type:'DC',on:6.90,off:5.90},
+        {id:'s5',name:'PEA VOLTA 300 kW ขึ้นไป',type:'DC',on:7.90,off:6.90},
+        {id:'s6',name:'EleX by EGAT (พื้นที่ กฟผ.)',type:'DC',on:6.50,off:6.50},
+        {id:'s7',name:'EleX by EGAT (ปั๊ม PT / พันธมิตร)',type:'DC',on:7.50,off:7.50},
+        {id:'s8',name:'MEA EV (กฟน.)',type:'DC',on:7.50,off:7.50},
+        {id:'s9',name:'EA Anywhere DC',type:'DC',on:7.10,off:7.10},
+        {id:'s10',name:'Tesla Supercharger กทม./ปริมณฑล',type:'DC',on:7.53,off:7.53},
+        {id:'s11',name:'Tesla Supercharger ต่างจังหวัด',type:'DC',on:6.56,off:6.56},
+        {id:'s12',name:'ReverSharger (ช่วงราคา 7.50–9.50)',type:'DC',on:7.50,off:7.50},
+        {id:'s13',name:'ชาร์จที่บ้าน (ตัวอย่าง แก้เรทได้)',type:'AC',on:4.50,off:4.50}
+      ],
+      carId:'c1', stationId:'s1', period:'auto', pct:50, acKw:6.6, effAC:90, effDC:100, v:3, startMode:'now', startTime:''
+    };
+  }
+
+  var S=null;
+  function load(){
+    try{var raw=localStorage.getItem(KEY); if(raw){var o=JSON.parse(raw); return Object.assign(defaults(),o);}}catch(e){}
+    return defaults();
+  }
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+  function normalize(){
+    if(!S.cars||!S.cars.length) S.cars=defaults().cars;
+    if(!S.stations||!S.stations.length) S.stations=defaults().stations;
+    if(!S.cars.some(function(c){return c.id===S.carId})) S.carId=S.cars[0].id;
+    if(!S.stations.some(function(s){return s.id===S.stationId})) S.stationId=S.stations[0].id;
+    S.pct=clamp(num(S.pct),0,100);
+    if((S.v||0)<2 && num(S.acKw)===7.4) S.acKw=6.6;
+    if((S.v||0)<3) presetCars().forEach(function(p){ if(!S.cars.some(function(c){return c.id===p.id})) S.cars.push(p); });
+    S.v=3;
+  }
+  var car=function(){return S.cars.filter(function(c){return c.id===S.carId})[0]||S.cars[0]};
+  var station=function(){return S.stations.filter(function(s){return s.id===S.stationId})[0]||S.stations[0]};
+
+  function isOnPeak(d){var w=d.getDay(),h=d.getHours();return w>=1&&w<=5&&h>=9&&h<22}
+  function startDate(){
+    var now=new Date();
+    if(S.startMode!=='custom'||!/^\d\d:\d\d$/.test(S.startTime||'')) return now;
+    var p=S.startTime.split(':'), d=new Date(now.getFullYear(),now.getMonth(),now.getDate(),+p[0],+p[1],0,0);
+    if(d.getTime()<now.getTime()-60000) d.setDate(d.getDate()+1);
+    return d;
+  }
+  function hm(d){return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
+  function dt(d){return hm(d).replace(':','.')}
+  function dayOf(d){
+    var a=new Date(), b=new Date(a.getFullYear(),a.getMonth(),a.getDate()), c=new Date(d.getFullYear(),d.getMonth(),d.getDate());
+    var n=Math.round((c-b)/86400000);
+    return n===1?' (พรุ่งนี้)':n===2?' (มะรืนนี้)':n>2?' (+'+n+' วัน)':'';
+  }
+  function period(){return S.period==='auto'?(isOnPeak(startDate())?'on':'off'):S.period}
+
+  function calc(st){
+    var c=car(), kwh=c.kwh*S.pct/100, km=c.range*S.pct/100;
+    var eff=clamp(num(st.type==='AC'?S.effAC:S.effDC),1,100)/100;
+    var billed=kwh/eff, rate=period()==='on'?num(st.on):num(st.off);
+    return {kwh:kwh,km:km,billed:billed,rate:rate,cost:billed*rate};
+  }
+  function dur(h){
+    var m=Math.round(h*60), hh=Math.floor(m/60), mm=m%60;
+    return hh>0?(hh+' ชม. '+mm+' นาที'):(mm+' นาที');
+  }
+
+  /* ---------- หน้าคำนวณ ---------- */
+  function syncInputs(skip){
+    var c=car();
+    if(skip!=='pct') $('pctIn').value=r1(S.pct);
+    if(skip!=='km') $('kmIn').value=r1(c.range*S.pct/100);
+    $('slider').value=S.pct;
+  }
+  function renderControls(){
+    var c=car();
+    $('car').innerHTML=S.cars.map(function(x){return '<option value="'+esc(x.id)+'"'+(x.id===c.id?' selected':'')+'>'+esc(x.name)+'</option>'}).join('');
+    var opt=function(s){return '<option value="'+esc(s.id)+'"'+(s.id===station().id?' selected':'')+'>'+esc(s.name)+'</option>'};
+    var dc=S.stations.filter(function(s){return s.type!=='AC'}), ac=S.stations.filter(function(s){return s.type==='AC'});
+    $('station').innerHTML=(dc.length?'<optgroup label="DC (ชาร์จเร็ว)">'+dc.map(opt).join('')+'</optgroup>':'')+(ac.length?'<optgroup label="AC">'+ac.map(opt).join('')+'</optgroup>':'');
+    $('quick').innerHTML=[10,20,30,50,80,100].map(function(p){return '<button type="button" class="chip" data-q="'+p+'" aria-pressed="'+(S.pct===p)+'">'+p+'%</button>'}).join('');
+    $('acChips').innerHTML=[3.3,6.6,9.8,13.2].map(function(k){return '<button type="button" class="chip" data-k="'+k+'" aria-pressed="'+(num(S.acKw)===k)+'">'+k+' kW</button>'}).join('');
+    $('acKw').value=S.acKw;
+    syncInputs();
+    update();
+  }
+  function update(){
+    var c=car(), st=station(), per=period(), r=calc(st);
+    var sv=(S.startMode==='custom'&&S.startTime)?S.startTime:hm(new Date());
+    if(document.activeElement!==$('startH')&&document.activeElement!==$('startM')){$('startH').value=sv.slice(0,2);$('startM').value=sv.slice(3,5);}
+    $('startNow').setAttribute('aria-pressed',String(S.startMode!=='custom'));
+    $('title').textContent=c.name;
+    $('acInfo').textContent=c.name+' · เติม '+r1(S.pct)+'% ('+fmt(r.kwh,1)+' kWh)';
+    $('cmpInfo').textContent=c.name+' · เติม '+r1(S.pct)+'% ('+fmt(r.kwh,1)+' kWh ≈ '+fmt(r.km,0)+' กม.) · เรท '+(per==='on'?'On-Peak':'Off-Peak');
+    $('carInfo').textContent='แบต '+fmt(num(c.kwh),1)+' kWh · วิ่งได้ '+fmt(num(c.range),0)+' กม.'+(num(c.range)>0?' · '+fmt(num(c.kwh)/num(c.range)*100,1)+' kWh/100 กม.':'');
+    $('pctBig').innerHTML=r1(S.pct)+'<small>%</small>';
+    $('kwhBig').textContent=fmt(r.kwh,1)+' kWh';
+    $('kmBig').textContent='≈ '+fmt(r.km,0)+' กม.';
+    $('fill').style.width=S.pct+'%';
+    var b=$('badge'); b.className='pill'+(per==='off'?' off':''); b.lastChild.textContent=per==='on'?'On-Peak':'Off-Peak';
+    Array.prototype.forEach.call(document.querySelectorAll('#seg button'),function(x){x.setAttribute('aria-pressed',String(x.dataset.p===S.period))});
+    $('periodHint').textContent='ใช้เรท '+(per==='on'?'On-Peak':'Off-Peak')+(S.period==='auto'?' ตามเวลาเริ่มชาร์จ (จันทร์–ศุกร์ 09:00–22:00 เป็น On-Peak วันหยุดนักขัตฤกษ์ไม่นับ)':' ตามที่เลือก');
+    Array.prototype.forEach.call(document.querySelectorAll('#quick .chip'),function(x){x.setAttribute('aria-pressed',String(num(x.dataset.q)===S.pct))});
+    Array.prototype.forEach.call(document.querySelectorAll('#acChips .chip'),function(x){x.setAttribute('aria-pressed',String(num(x.dataset.k)===num(S.acKw)))});
+
+    $('cost').textContent=fmt(r.cost,2);
+    $('sRate').textContent='฿'+fmt(r.rate,2)+' / kWh';
+    $('sKwh').textContent=fmt(r.kwh,1)+' kWh';
+    $('sPerKm').textContent=r.km>0?'฿'+fmt(r.cost/r.km,2)+' / กม.':'—';
+    $('sBilled').textContent=fmt(r.billed,1)+' kWh';
+
+    var lim=num(c.acMax)>0?num(c.acMax):Infinity, kw=Math.min(num(S.acKw),lim);
+    var grid=r.kwh/(clamp(num(S.effAC),1,100)/100);
+    if(r.kwh>0&&kw>0){
+      var h=grid/kw;
+      $('acTime').textContent=dur(h);
+      var st0=startDate(), done=new Date(st0.getTime()+h*3600000);
+      var from=S.startMode==='custom'?('เริ่ม '+dt(st0)+' น.'+dayOf(st0)):('เริ่มตอนนี้ '+dt(st0)+' น.');
+      $('acNote').textContent=from+' → เสร็จประมาณ '+dt(done)+' น.'+dayOf(done)+' · ไฟจากมิเตอร์ '+fmt(grid,1)+' kWh'+(kw<num(S.acKw)?' · จำกัดที่ '+fmt(kw,1)+' kW ตามรถ':'');
+    }else{
+      $('acTime').textContent='—'; $('acNote').textContent='ใส่จำนวนที่จะเติมและกำลังชาร์จ';
+    }
+
+    var list=S.stations.map(function(s){return {s:s,r:calc(s)}}).sort(function(a,b){return a.r.cost-b.r.cost});
+    $('compare').innerHTML=list.map(function(x,i){
+      var on=x.s.id===st.id;
+      return '<button type="button" class="row" data-st="'+esc(x.s.id)+'" aria-pressed="'+on+'"><span><b>'+esc(x.s.name)+(i===0&&list.length>1?'<span class="tag">ถูกสุด</span>':'')+'</b><em><span class="dc">'+esc(x.s.type)+'</span>฿'+fmt(x.r.rate,2)+' / kWh</em></span><span class="amt">฿'+fmt(x.r.cost,2)+'</span></button>';
+    }).join('');
+    save();
+  }
+
+  /* ---------- หน้าตั้งค่า ---------- */
+  function renderSetup(){
+    $('carList').innerHTML=S.cars.map(function(c){
+      return '<div class="card" data-kind="car" data-id="'+esc(c.id)+'">'
+        +'<div class="cardhead"><label class="lbl">ชื่อรุ่น</label><button type="button" class="btn del" data-del="car"'+(S.cars.length<2?' disabled':'')+'>ลบ</button></div>'
+        +'<input class="field" data-f="name" value="'+esc(c.name)+'" aria-label="ชื่อรุ่น">'
+        +'<div class="g3">'
+        +'<div><label class="lbl">แบต (kWh)</label><input class="field" type="number" inputmode="decimal" step="any" data-f="kwh" value="'+esc(c.kwh)+'"></div>'
+        +'<div><label class="lbl">วิ่งได้ (กม.)</label><input class="field" type="number" inputmode="decimal" step="any" data-f="range" value="'+esc(c.range)+'"></div>'
+        +'<div><label class="lbl">AC สูงสุด (kW)</label><input class="field" type="number" inputmode="decimal" step="any" data-f="acMax" placeholder="ไม่ระบุ" value="'+esc(c.acMax)+'"></div>'
+        +'</div></div>';
+    }).join('');
+    $('stList').innerHTML=S.stations.map(function(s){
+      return '<div class="card" data-kind="st" data-id="'+esc(s.id)+'">'
+        +'<div class="cardhead"><label class="lbl">ชื่อปั๊ม / เครือข่าย</label><button type="button" class="btn del" data-del="st"'+(S.stations.length<2?' disabled':'')+'>ลบ</button></div>'
+        +'<input class="field" data-f="name" value="'+esc(s.name)+'" aria-label="ชื่อปั๊ม">'
+        +'<div class="g3">'
+        +'<div><label class="lbl">ชนิด</label><select class="field" data-f="type"><option value="DC"'+(s.type!=='AC'?' selected':'')+'>DC</option><option value="AC"'+(s.type==='AC'?' selected':'')+'>AC</option></select></div>'
+        +'<div><label class="lbl">On-Peak ฿</label><input class="field" type="number" inputmode="decimal" step="any" data-f="on" value="'+esc(s.on)+'"></div>'
+        +'<div><label class="lbl">Off-Peak ฿</label><input class="field" type="number" inputmode="decimal" step="any" data-f="off" value="'+esc(s.off)+'"></div>'
+        +'</div></div>';
+    }).join('');
+    $('setAcKw').value=S.acKw; $('setEffAC').value=S.effAC; $('setEffDC').value=S.effDC;
+  }
+  function onCfgInput(e){
+    var f=e.target.dataset&&e.target.dataset.f, card=e.target.closest('[data-kind]');
+    if(!f||!card) return;
+    var list=card.dataset.kind==='car'?S.cars:S.stations;
+    var o=list.filter(function(x){return x.id===card.dataset.id})[0]; if(!o) return;
+    if(f==='name'||f==='type') o[f]=e.target.value;
+    else if(f==='acMax') o[f]=e.target.value===''?'':num(e.target.value);
+    else o[f]=num(e.target.value);
+    save();
+  }
+  function onCfgClick(e){
+    var b=e.target.closest('[data-del]'); if(!b) return;
+    var card=b.closest('[data-kind]'), isCar=card.dataset.kind==='car', list=isCar?S.cars:S.stations;
+    if(list.length<2) return;
+    var i=list.findIndex(function(x){return x.id===card.dataset.id}); if(i>-1) list.splice(i,1);
+    normalize(); save(); renderSetup();
+  }
+
+  function showTab(t){
+    $('viewCalc').hidden=t!=='calc'; $('viewSetup').hidden=t!=='setup'; $('viewCompare').hidden=t!=='compare'; $('viewAc').hidden=t!=='ac';
+    Array.prototype.forEach.call(document.querySelectorAll('.tabs button'),function(b){
+      if(b.dataset.tab===t) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
+    });
+    if(t==='calc'||t==='ac') renderControls(); else if(t==='setup') renderSetup(); else update();
+    window.scrollTo(0,0);
+  }
+
+  function bind(){
+    var opts=function(n){var s='';for(var i=0;i<n;i++){var v=('0'+i).slice(-2);s+='<option value="'+v+'">'+v+'</option>'}return s};
+    $('startH').innerHTML=opts(24); $('startM').innerHTML=opts(60);
+    $('car').addEventListener('change',function(e){S.carId=e.target.value;syncInputs();update()});
+    $('station').addEventListener('change',function(e){S.stationId=e.target.value;update()});
+    $('slider').addEventListener('input',function(e){S.pct=num(e.target.value);syncInputs('slider');update()});
+    $('pctIn').addEventListener('input',function(e){S.pct=clamp(num(e.target.value),0,100);syncInputs('pct');update()});
+    $('kmIn').addEventListener('input',function(e){
+      var c=car(); S.pct=num(c.range)>0?clamp(num(e.target.value)/num(c.range)*100,0,100):0;
+      syncInputs('km');update();
+    });
+    ['pctIn','kmIn'].forEach(function(id){$(id).addEventListener('change',function(){syncInputs()})});
+    $('quick').addEventListener('click',function(e){var b=e.target.closest('[data-q]');if(!b)return;S.pct=num(b.dataset.q);syncInputs();update()});
+    $('acChips').addEventListener('click',function(e){var b=e.target.closest('[data-k]');if(!b)return;S.acKw=num(b.dataset.k);$('acKw').value=S.acKw;update()});
+    $('acKw').addEventListener('input',function(e){S.acKw=num(e.target.value);update()});
+    var onStart=function(){S.startMode='custom';S.startTime=$('startH').value+':'+$('startM').value;update();};
+    $('startH').addEventListener('change',onStart);
+    $('startM').addEventListener('change',onStart);
+    $('startNow').addEventListener('click',function(){
+      if(document.activeElement&&document.activeElement.blur) document.activeElement.blur();
+      S.startMode='now';update();
+    });
+    $('goCalc').addEventListener('click',function(){showTab('calc')});
+    $('seg').addEventListener('click',function(e){var b=e.target.closest('[data-p]');if(!b)return;S.period=b.dataset.p;update()});
+    $('compare').addEventListener('click',function(e){
+      var b=e.target.closest('[data-st]');if(!b)return;
+      S.stationId=b.dataset.st;save();showTab('calc');
+    });
+    document.querySelector('.tabs').addEventListener('click',function(e){var b=e.target.closest('[data-tab]');if(b)showTab(b.dataset.tab)});
+
+    $('carList').addEventListener('input',onCfgInput); $('carList').addEventListener('click',onCfgClick);
+    $('stList').addEventListener('input',onCfgInput); $('stList').addEventListener('click',onCfgClick);
+    $('addCar').addEventListener('click',function(){S.cars.push({id:uid('c'),name:'รุ่นใหม่',kwh:60,range:450,acMax:''});save();renderSetup()});
+    $('addSt').addEventListener('click',function(){S.stations.push({id:uid('s'),name:'ปั๊มใหม่',type:'DC',on:7.50,off:7.50});save();renderSetup()});
+    $('setAcKw').addEventListener('input',function(e){S.acKw=num(e.target.value);save()});
+    $('setEffAC').addEventListener('input',function(e){S.effAC=clamp(num(e.target.value),1,100);save()});
+    $('setEffDC').addEventListener('input',function(e){S.effDC=clamp(num(e.target.value),1,100);save()});
+    var armed=null;
+    $('reset').addEventListener('click',function(){
+      var b=$('reset');
+      if(!armed){b.textContent='แตะอีกครั้งเพื่อยืนยัน (ข้อมูลที่แก้จะหาย)';armed=setTimeout(function(){armed=null;b.textContent='คืนค่าเริ่มต้นทั้งหมด'},4000);return;}
+      clearTimeout(armed);armed=null;b.textContent='คืนค่าเริ่มต้นทั้งหมด';
+      S=defaults();save();renderSetup();
+    });
+  }
+
+  function start(d){
+    S=load();
+    if(d&&d.cars&&d.stations) S=Object.assign(S,d);
+    normalize();
+    bind();
+    renderControls();
+    var h=window.claude&&window.claude.hot; if(h&&h.snapshot) h.snapshot(function(){return S});
+    var tick=function(){if($('viewSetup').hidden) update()};
+    setInterval(tick,20000);
+    document.addEventListener('visibilitychange',function(){if(!document.hidden) tick()});
+    window.addEventListener('focus',tick);
+  }
+  var hot=window.claude&&window.claude.hot;
+  if(hot&&hot.ready) hot.ready(start); else start((hot&&hot.data)||{});
+})();
+</script>
+</body>
+</html>
