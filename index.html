@@ -196,7 +196,7 @@ select.field{appearance:none;-webkit-appearance:none;background-image:linear-gra
       <span class="lbl">จำนวนที่จะเติม</span>
       <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px">
         <p style="font-weight:600;font-size:16px" id="acInfo"></p>
-        <button type="button" class="btn" id="goCalc" style="min-height:36px;padding:0 12px;font-size:13px">แก้จำนวนที่เติม</button>
+        <button type="button" class="btn" id="goCalc" style="min-height:36px;padding:0 12px;font-size:13px;background:#0b7f8c;border-color:#0b7f8c;color:#fff">แก้จำนวนที่เติม</button>
       </div>
     </section>
 
@@ -319,7 +319,7 @@ select.field{appearance:none;-webkit-appearance:none;background-image:linear-gra
         {id:'s12',name:'ReverSharger (ช่วงราคา 7.50–9.50)',type:'DC',on:7.50,off:7.50},
         {id:'s13',name:'ชาร์จที่บ้าน (ตัวอย่าง แก้เรทได้)',type:'AC',on:4.50,off:4.50}
       ],
-      carId:'c1', stationId:'s1', period:'auto', pct:50, acKw:6.6, effAC:90, effDC:100, v:3, startMode:'now', startTime:''
+      carId:'c1', stationId:'s1', period:'auto', pct:50, acKw:7, effAC:90, effDC:100, v:4, startMode:'now', startTime:''
     };
   }
 
@@ -337,7 +337,8 @@ select.field{appearance:none;-webkit-appearance:none;background-image:linear-gra
     S.pct=clamp(num(S.pct),0,100);
     if((S.v||0)<2 && num(S.acKw)===7.4) S.acKw=6.6;
     if((S.v||0)<3) presetCars().forEach(function(p){ if(!S.cars.some(function(c){return c.id===p.id})) S.cars.push(p); });
-    S.v=3;
+    if((S.v||0)<4 && num(S.acKw)===6.6) S.acKw=7;
+    S.v=4;
   }
   var car=function(){return S.cars.filter(function(c){return c.id===S.carId})[0]||S.cars[0]};
   var station=function(){return S.stations.filter(function(s){return s.id===S.stationId})[0]||S.stations[0]};
@@ -384,7 +385,7 @@ select.field{appearance:none;-webkit-appearance:none;background-image:linear-gra
     var dc=S.stations.filter(function(s){return s.type!=='AC'}), ac=S.stations.filter(function(s){return s.type==='AC'});
     $('station').innerHTML=(dc.length?'<optgroup label="DC (ชาร์จเร็ว)">'+dc.map(opt).join('')+'</optgroup>':'')+(ac.length?'<optgroup label="AC">'+ac.map(opt).join('')+'</optgroup>':'');
     $('quick').innerHTML=[10,20,30,50,80,100].map(function(p){return '<button type="button" class="chip" data-q="'+p+'" aria-pressed="'+(S.pct===p)+'">'+p+'%</button>'}).join('');
-    $('acChips').innerHTML=[3.3,6.6,9.8,13.2].map(function(k){return '<button type="button" class="chip" data-k="'+k+'" aria-pressed="'+(num(S.acKw)===k)+'">'+k+' kW</button>'}).join('');
+    $('acChips').innerHTML=[3.5,7,14,21].map(function(k){return '<button type="button" class="chip" data-k="'+k+'" aria-pressed="'+(num(S.acKw)===k)+'">'+k.toFixed(1)+' kW</button>'}).join('');
     $('acKw').value=S.acKw;
     syncInputs();
     update();
@@ -395,7 +396,7 @@ select.field{appearance:none;-webkit-appearance:none;background-image:linear-gra
     if(document.activeElement!==$('startH')&&document.activeElement!==$('startM')){$('startH').value=sv.slice(0,2);$('startM').value=sv.slice(3,5);}
     $('startNow').setAttribute('aria-pressed',String(S.startMode!=='custom'));
     $('title').textContent=c.name;
-    $('acInfo').textContent=c.name+' · เติม '+r1(S.pct)+'% ('+fmt(r.kwh,1)+' kWh)';
+    $('acInfo').textContent='เติม '+r1(S.pct)+'% ('+fmt(r.kwh,1)+' kWh) วิ่งได้ระยะทาง '+fmt(r.km,0)+' กม.';
     $('cmpInfo').textContent=c.name+' · เติม '+r1(S.pct)+'% ('+fmt(r.kwh,1)+' kWh ≈ '+fmt(r.km,0)+' กม.) · เรท '+(per==='on'?'On-Peak':'Off-Peak');
     $('carInfo').textContent='แบต '+fmt(num(c.kwh),1)+' kWh · วิ่งได้ '+fmt(num(c.range),0)+' กม.'+(num(c.range)>0?' · '+fmt(num(c.kwh)/num(c.range)*100,1)+' kWh/100 กม.':'');
     $('pctBig').innerHTML=r1(S.pct)+'<small>%</small>';
