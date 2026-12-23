@@ -1,6 +1,6 @@
 /* Service worker: เปิดแอปได้แม้ออฟไลน์
    เปลี่ยนเลข VERSION ทุกครั้งที่แก้ไฟล์ เพื่อบังคับให้เครื่องดึงเวอร์ชันใหม่ */
-var VERSION = 'ev-calc-v1';
+var VERSION = 'ev-calc-v2';
 var SHELL = [
   './',
   'index.html',

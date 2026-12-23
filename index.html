@@ -110,7 +110,7 @@ select.field{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .dc{font-size:11.5px;font-weight:600;border:1px solid var(--line);border-radius:6px;padding:0 5px;margin-right:6px;color:var(--muted)}
 
 .tabs{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-.tabs div{max-width:480px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr)}
+.tabs div{max-width:480px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
 .tabs button{border:0;background:transparent;min-height:60px;display:grid;place-items:center;gap:0;font-size:12px;white-space:nowrap;font-weight:500;color:var(--muted)}
 .tabs button[aria-current="page"]{color:var(--accent)}
 .tabs svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -126,6 +126,16 @@ select.field{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .btn.del{min-height:36px;padding:0 12px;color:#c0392b;font-weight:500;font-size:13px}
 .btn:disabled{opacity:.4;cursor:not-allowed}
 .help{font-size:13.5px;color:var(--muted);line-height:1.6}
+.sum{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.sum div{background:var(--bg);border-radius:12px;padding:10px 12px}
+.sum dt{font-size:12.5px;color:var(--muted)}
+.sum dd{font:700 21px/1.25 var(--display)}
+.mnav{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mnav b{font:600 18px var(--display)}
+.ibtn{border:1px solid var(--line);background:var(--bg);border-radius:10px;width:44px;height:44px;font-size:20px}
+.bk{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px dashed var(--line);font-size:14px}
+.lrow{border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 12px;display:grid;gap:4px}
+.err{color:#c0392b;font-size:13px;margin-top:8px}
 </style>
 </head>
 <body>
@@ -185,6 +195,7 @@ select.field{appearance:none;-webkit-appearance:none;background-image:linear-gra
         <div class="stat"><dt>ค่าไฟต่อกิโลเมตร</dt><dd id="sPerKm"></dd></div>
         <div class="stat"><dt>kWh ที่คิดเงิน</dt><dd id="sBilled"></dd></div>
       </dl>
+      <button type="button" class="btn" id="goLog" style="width:100%;margin-top:14px">บันทึกการชาร์จนี้</button>
     </section>
 
     <section class="card" aria-label="ช่วงเวลา">
@@ -238,6 +249,57 @@ select.field{appearance:none;-webkit-appearance:none;background-image:linear-gra
     </section>
   </main>
 
+  <!-- ===== หน้าบันทึกการชาร์จ ===== -->
+  <main id="viewLog" hidden>
+    <section class="card" aria-label="สรุปรายเดือน">
+      <div class="mnav"><button type="button" class="ibtn" id="mPrev" aria-label="เดือนก่อนหน้า">‹</button><b id="mLabel"></b><button type="button" class="ibtn" id="mNext" aria-label="เดือนถัดไป">›</button></div>
+      <dl class="sum">
+        <div><dt>ค่าไฟรวม</dt><dd id="mBaht">฿0</dd></div>
+        <div><dt>พลังงานรวม</dt><dd id="mKwh">0 kWh</dd></div>
+        <div><dt>จำนวนครั้ง</dt><dd id="mCnt">0 ครั้ง</dd></div>
+        <div><dt>เฉลี่ย</dt><dd id="mAvg">—</dd></div>
+      </dl>
+      <div id="mByStation" style="margin-top:14px"></div>
+    </section>
+
+    <section class="card" aria-label="เพิ่มรายการ">
+      <h2 class="h2" id="formTitle">เพิ่มรายการชาร์จ</h2>
+      <label class="lbl" for="lgDate" style="margin-top:12px">วันที่</label>
+      <input class="field" id="lgDate" type="date">
+      <span class="lbl" id="lgTimeLbl" style="margin-top:12px">เวลา (24 ชม.)</span>
+      <div class="tsel" role="group" aria-labelledby="lgTimeLbl"><select class="field" id="lgH" aria-label="ชั่วโมง"></select><b>.</b><select class="field" id="lgM" aria-label="นาที"></select><span>น.</span></div>
+      <label class="lbl" for="lgSt" style="margin-top:12px">ปั๊มที่ชาร์จ</label>
+      <select class="field" id="lgSt"></select>
+      <input class="field" id="lgStOther" placeholder="พิมพ์ชื่อปั๊ม" aria-label="ชื่อปั๊ม" maxlength="80" style="margin-top:8px" hidden>
+      <div class="g2">
+        <div><label class="lbl" for="lgKwh">kWh ที่ชาร์จ</label><input class="field" id="lgKwh" type="number" inputmode="decimal" step="any" min="0"></div>
+        <div><label class="lbl" for="lgBaht">ค่าไฟ (บาท)</label><input class="field" id="lgBaht" type="number" inputmode="decimal" step="any" min="0"></div>
+      </div>
+      <label class="lbl" for="lgNote" style="margin-top:12px">หมายเหตุ (ถ้ามี)</label>
+      <input class="field" id="lgNote" maxlength="120">
+      <p class="err" id="lgErr" role="alert" hidden></p>
+      <p class="note" id="lgOk" aria-live="polite"></p>
+      <div style="display:flex;gap:8px;margin-top:14px"><button type="button" class="btn primary" id="lgSave" style="flex:1;width:auto">บันทึก</button><button type="button" class="btn" id="lgCancel" hidden>ยกเลิก</button></div>
+    </section>
+
+    <section class="card" aria-label="รายการชาร์จ">
+      <h2 class="h2">รายการในเดือนนี้</h2>
+      <div class="rows" id="lgList"></div>
+    </section>
+
+    <section class="card" aria-label="สำรองข้อมูล">
+      <h2 class="h2">สำรองข้อมูล</h2>
+      <p class="note" id="bkInfo"></p>
+      <div style="display:grid;gap:8px;margin-top:12px">
+        <button type="button" class="btn" id="bkSave">บันทึกเป็นไฟล์ .json</button>
+        <button type="button" class="btn" id="bkCopy">คัดลอกข้อมูล (JSON)</button>
+        <label class="btn" for="bkFile" style="display:grid;place-items:center;cursor:pointer">นำเข้าจากไฟล์ .json</label>
+        <input type="file" id="bkFile" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px">
+      </div>
+      <p class="note" id="bkMsg" aria-live="polite"></p>
+    </section>
+  </main>
+
   <!-- ===== หน้าตั้งค่า ===== -->
   <main id="viewSetup" hidden>
     <p class="sub">แก้ไขแล้วบันทึกอัตโนมัติในเครื่องนี้</p>
@@ -270,7 +332,7 @@ select.field{appearance:none;-webkit-appearance:none;background-image:linear-gra
 
 <nav class="tabs" aria-label="เมนูหลัก"><div>
   <button type="button" data-tab="ac">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>เวลาชาร์จ AC</span>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>เวลา AC</span>
   </button>
   <button type="button" data-tab="calc" aria-current="page">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span>คำนวณ</span>
@@ -280,6 +342,9 @@ select.field{appearance:none;-webkit-appearance:none;background-image:linear-gra
   </button>
   <button type="button" data-tab="compare">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg><span>เทียบราคา</span>
+  </button>
+  <button type="button" data-tab="log">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM9 9h6M9 13h6"/></svg><span>บันทึก</span>
   </button>
 </div></nav>
 
@@ -328,7 +393,7 @@ select.field{appearance:none;-webkit-appearance:none;background-image:linear-gra
         {id:'s12',name:'ReverSharger (ช่วงราคา 7.50–9.50)',type:'DC',on:7.50,off:7.50},
         {id:'s13',name:'ชาร์จที่บ้าน (ตัวอย่าง แก้เรทได้)',type:'AC',on:4.50,off:4.50}
       ],
-      carId:'c1', stationId:'s1', period:'auto', pct:50, acKw:7, effAC:90, effDC:100, v:4, startMode:'now', startTime:''
+      carId:'c1', stationId:'s1', period:'auto', pct:50, acKw:7, effAC:90, effDC:100, v:4, startMode:'now', startTime:'', logs:[], lastBackup:''
     };
   }
 
@@ -347,6 +412,7 @@ select.field{appearance:none;-webkit-appearance:none;background-image:linear-gra
     if((S.v||0)<2 && num(S.acKw)===7.4) S.acKw=6.6;
     if((S.v||0)<3) presetCars().forEach(function(p){ if(!S.cars.some(function(c){return c.id===p.id})) S.cars.push(p); });
     if((S.v||0)<4 && num(S.acKw)===6.6) S.acKw=7;
+    if(!Array.isArray(S.logs)) S.logs=[];
     S.v=4;
   }
   var car=function(){return S.cars.filter(function(c){return c.id===S.carId})[0]||S.cars[0]};
@@ -490,12 +556,150 @@ select.field{appearance:none;-webkit-appearance:none;background-image:linear-gra
     normalize(); save(); renderSetup();
   }
 
+  /* ---------- บันทึกการชาร์จ ---------- */
+  var TH_M=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+  var logMonth=null, editId=null, draft=null;
+  var p2=function(n){return ('0'+n).slice(-2)};
+  var localTs=function(d){return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'T'+p2(d.getHours())+':'+p2(d.getMinutes())};
+  var monthLabel=function(k){var a=k.split('-');return TH_M[+a[1]-1]+' '+(+a[0]+543)};
+  var shiftMonth=function(k,n){var a=k.split('-'),d=new Date(+a[0],+a[1]-1+n,1);return d.getFullYear()+'-'+p2(d.getMonth()+1)};
+  var fmtTs=function(ts){var d=ts.slice(0,10).split('-');return (+d[2])+' '+TH_M[+d[1]-1]+' '+(+d[0]+543)+' · '+ts.slice(11,16).replace(':','.')+' น.'};
+  function fillStationOptions(){
+    $('lgSt').innerHTML=S.stations.map(function(s){return '<option value="'+esc(s.name)+'">'+esc(s.name)+'</option>'}).join('')+'<option value="__other">อื่นๆ (พิมพ์ชื่อเอง)</option>';
+  }
+  function setStation(name){
+    var has=S.stations.some(function(s){return s.name===name});
+    if(has){$('lgSt').value=name;$('lgStOther').hidden=true;$('lgStOther').value='';}
+    else if(name){$('lgSt').value='__other';$('lgStOther').hidden=false;$('lgStOther').value=name;}
+  }
+  function resetForm(){
+    editId=null; var d=new Date();
+    $('lgDate').value=localTs(d).slice(0,10);
+    $('lgH').value=p2(d.getHours()); $('lgM').value=p2(d.getMinutes());
+    fillStationOptions(); setStation(station().name);
+    $('lgKwh').value=''; $('lgBaht').value=''; $('lgNote').value='';
+    $('lgErr').hidden=true; $('lgOk').textContent=''; $('lgCancel').hidden=true;
+    $('formTitle').textContent='เพิ่มรายการชาร์จ'; $('lgSave').textContent='บันทึก';
+  }
+  function startDraft(){
+    var st=station(), r=calc(st);
+    draft={station:st.name,kwh:Math.round(r.billed*10)/10,baht:Math.round(r.cost*100)/100};
+    showTab('log');
+  }
+  function renderLog(){
+    if(!logMonth) logMonth=localTs(new Date()).slice(0,7);
+    resetForm();
+    if(draft){setStation(draft.station);$('lgKwh').value=draft.kwh;$('lgBaht').value=draft.baht;draft=null;}
+    drawLog();
+  }
+  function drawLog(){
+    var items=S.logs.filter(function(l){return l.ts.slice(0,7)===logMonth}).sort(function(a,b){return a.ts<b.ts?1:-1});
+    var kwh=0,baht=0,by={};
+    items.forEach(function(l){kwh+=l.kwh;baht+=l.baht;var b=by[l.station]||(by[l.station]={n:0,kwh:0,baht:0});b.n++;b.kwh+=l.kwh;b.baht+=l.baht});
+    $('mLabel').textContent=monthLabel(logMonth);
+    $('mBaht').textContent='฿'+fmt(baht,2);
+    $('mKwh').textContent=fmt(kwh,1)+' kWh';
+    $('mCnt').textContent=items.length+' ครั้ง';
+    $('mAvg').textContent=kwh>0?'฿'+fmt(baht/kwh,2)+' / kWh':'—';
+    var names=Object.keys(by).sort(function(a,b){return by[b].baht-by[a].baht});
+    $('mByStation').innerHTML=names.length?'<span class="lbl">แยกตามปั๊ม</span>'+names.map(function(n){var b=by[n];return '<div class="bk"><span>'+esc(n)+'<br><small style="color:var(--muted)">'+b.n+' ครั้ง · '+fmt(b.kwh,1)+' kWh</small></span><b>฿'+fmt(b.baht,2)+'</b></div>'}).join(''):'<p class="note">ยังไม่มีรายการในเดือนนี้</p>';
+    $('lgList').innerHTML=items.length?items.map(function(l){
+      return '<div class="lrow" data-id="'+esc(l.id)+'"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+esc(l.station)+'</b><b>฿'+fmt(l.baht,2)+'</b></div>'
+        +'<div class="note" style="margin:0">'+fmtTs(l.ts)+' · '+fmt(l.kwh,1)+' kWh'+(l.note?' · '+esc(l.note):'')+'</div>'
+        +'<div style="display:flex;gap:8px;margin-top:4px"><button type="button" class="btn" data-edit style="min-height:34px;padding:0 12px;font-size:13px">แก้ไข</button><button type="button" class="btn del" data-rm>ลบ</button></div></div>';
+    }).join(''):'<p class="note" style="margin:0">ไม่มีรายการ</p>';
+    $('bkInfo').textContent='ข้อมูลอยู่ในเบราว์เซอร์ของเครื่องนี้ ทั้งหมด '+S.logs.length+' รายการ'+(S.lastBackup?' · สั่งสำรองไฟล์ล่าสุด '+fmtTs(localTs(new Date(S.lastBackup)),0):'')+' · ควรสำรองไฟล์เป็นระยะ';
+  }
+  function editLog(id){
+    var l=S.logs.filter(function(x){return x.id===id})[0]; if(!l) return;
+    editId=id; $('lgDate').value=l.ts.slice(0,10); $('lgH').value=l.ts.slice(11,13); $('lgM').value=l.ts.slice(14,16);
+    fillStationOptions(); setStation(l.station);
+    $('lgKwh').value=l.kwh; $('lgBaht').value=l.baht; $('lgNote').value=l.note||'';
+    $('lgErr').hidden=true; $('lgOk').textContent=''; $('lgCancel').hidden=false;
+    $('formTitle').textContent='แก้ไขรายการ'; $('lgSave').textContent='บันทึกการแก้ไข';
+    try{$('formTitle').scrollIntoView({behavior:'smooth',block:'start'})}catch(x){}
+  }
+  function backupData(){return {app:'ev-charging-calculator',version:1,exportedAt:new Date().toISOString(),logs:S.logs,cars:S.cars,stations:S.stations}}
+  function bkMsg(t){$('bkMsg').textContent=t}
+  function importData(o){
+    if(!o||o.app!=='ev-charging-calculator'||!Array.isArray(o.logs)) throw new Error('bad');
+    var ids={}, nl=0, nc=0, ns=0;
+    S.logs.forEach(function(l){ids[l.id]=1});
+    o.logs.forEach(function(l){
+      if(l&&l.id&&typeof l.ts==='string'&&l.ts.length>=16&&!ids[l.id]){
+        S.logs.push({id:String(l.id),ts:l.ts.slice(0,16),station:String(l.station||''),kwh:num(l.kwh),baht:num(l.baht),note:String(l.note||'').slice(0,120),car:String(l.car||'')});
+        ids[l.id]=1; nl++;
+      }
+    });
+    (Array.isArray(o.cars)?o.cars:[]).forEach(function(c){
+      if(c&&c.id&&c.name&&!S.cars.some(function(x){return x.id===c.id})){S.cars.push({id:String(c.id),name:String(c.name),kwh:num(c.kwh),range:num(c.range),acMax:(c.acMax===''||c.acMax==null)?'':num(c.acMax)});nc++;}
+    });
+    (Array.isArray(o.stations)?o.stations:[]).forEach(function(s){
+      if(s&&s.id&&s.name&&!S.stations.some(function(x){return x.id===s.id})){S.stations.push({id:String(s.id),name:String(s.name),type:s.type==='AC'?'AC':'DC',on:num(s.on),off:num(s.off)});ns++;}
+    });
+    save(); drawLog();
+    bkMsg('นำเข้าแล้ว รายการชาร์จใหม่ '+nl+' รายการ · รุ่นรถใหม่ '+nc+' · ปั๊มใหม่ '+ns+' (รายการที่มีอยู่แล้วไม่ถูกทับ)');
+  }
+  function bindLog(){
+    var opt=function(n){var s='';for(var i=0;i<n;i++){s+='<option value="'+p2(i)+'">'+p2(i)+'</option>'}return s};
+    $('lgH').innerHTML=opt(24); $('lgM').innerHTML=opt(60);
+    $('goLog').addEventListener('click',startDraft);
+    $('mPrev').addEventListener('click',function(){logMonth=shiftMonth(logMonth||localTs(new Date()).slice(0,7),-1);drawLog()});
+    $('mNext').addEventListener('click',function(){logMonth=shiftMonth(logMonth||localTs(new Date()).slice(0,7),1);drawLog()});
+    $('lgSt').addEventListener('change',function(){var o=this.value==='__other';$('lgStOther').hidden=!o;if(o)$('lgStOther').focus()});
+    $('lgCancel').addEventListener('click',resetForm);
+    $('lgSave').addEventListener('click',function(){
+      var kwh=num($('lgKwh').value), baht=num($('lgBaht').value), date=$('lgDate').value, err='';
+      var stn=$('lgSt').value==='__other'?$('lgStOther').value.trim():$('lgSt').value;
+      if(!date) err='เลือกวันที่ก่อน';
+      else if(!stn) err='ใส่ชื่อปั๊มก่อน';
+      else if(!(kwh>0)) err='ใส่จำนวน kWh ที่มากกว่า 0';
+      else if($('lgBaht').value===''||baht<0) err='ใส่ค่าไฟเป็นตัวเลข (บาท)';
+      if(err){$('lgErr').textContent=err;$('lgErr').hidden=false;return;}
+      var ts=date+'T'+$('lgH').value+':'+$('lgM').value;
+      var rec={id:editId||uid('l'),ts:ts,station:stn,kwh:kwh,baht:baht,note:$('lgNote').value.trim(),car:car().name};
+      var i=editId?S.logs.findIndex(function(x){return x.id===editId}):-1;
+      if(i>-1) S.logs[i]=rec; else S.logs.push(rec);
+      save(); logMonth=ts.slice(0,7); resetForm(); drawLog();
+      $('lgOk').textContent='บันทึกแล้ว';
+    });
+    $('lgList').addEventListener('click',function(e){
+      var row=e.target.closest('[data-id]'); if(!row) return; var id=row.dataset.id;
+      if(e.target.closest('[data-edit]')){editLog(id);return;}
+      var rm=e.target.closest('[data-rm]'); if(!rm) return;
+      if(rm.dataset.armed){S.logs=S.logs.filter(function(x){return x.id!==id});save();drawLog();}
+      else{rm.dataset.armed='1';rm.textContent='แตะอีกครั้งเพื่อลบ';setTimeout(function(){if(rm.isConnected){delete rm.dataset.armed;rm.textContent='ลบ'}},3000);}
+    });
+    $('bkSave').addEventListener('click',function(){
+      try{
+        var d=new Date(), blob=new Blob([JSON.stringify(backupData(),null,2)],{type:'application/json'});
+        var a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+        a.download='ev-charging-backup-'+d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate())+'.json';
+        document.body.appendChild(a); a.click();
+        setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500);
+        S.lastBackup=d.toISOString(); save(); drawLog();
+        bkMsg('สั่งบันทึกไฟล์แล้ว ดูในโฟลเดอร์ดาวน์โหลดหรือแอปไฟล์ ถ้าไม่มีไฟล์ ให้ใช้ปุ่มคัดลอกข้อมูล');
+      }catch(x){bkMsg('บันทึกไฟล์ไม่สำเร็จ ลองปุ่มคัดลอกข้อมูล')}
+    });
+    $('bkCopy').addEventListener('click',function(){
+      try{
+        navigator.clipboard.writeText(JSON.stringify(backupData(),null,2)).then(function(){bkMsg('คัดลอกแล้ว นำไปวางเก็บไว้ในแอปโน้ตได้')},function(){bkMsg('คัดลอกไม่สำเร็จ เบราว์เซอร์ไม่ให้สิทธิ์')});
+      }catch(x){bkMsg('คัดลอกไม่สำเร็จ เบราว์เซอร์ไม่ให้สิทธิ์')}
+    });
+    $('bkFile').addEventListener('change',function(e){
+      var f=e.target.files&&e.target.files[0]; if(!f) return;
+      var rd=new FileReader();
+      rd.onload=function(){try{importData(JSON.parse(rd.result))}catch(x){bkMsg('ไฟล์นี้ไม่ใช่ไฟล์สำรองของแอปนี้')} e.target.value='';};
+      rd.readAsText(f);
+    });
+  }
+
   function showTab(t){
-    $('viewCalc').hidden=t!=='calc'; $('viewSetup').hidden=t!=='setup'; $('viewCompare').hidden=t!=='compare'; $('viewAc').hidden=t!=='ac';
+    $('viewCalc').hidden=t!=='calc'; $('viewSetup').hidden=t!=='setup'; $('viewCompare').hidden=t!=='compare'; $('viewAc').hidden=t!=='ac'; $('viewLog').hidden=t!=='log';
     Array.prototype.forEach.call(document.querySelectorAll('.tabs button'),function(b){
       if(b.dataset.tab===t) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
     });
-    if(t==='calc'||t==='ac') renderControls(); else if(t==='setup') renderSetup(); else update();
+    if(t==='calc'||t==='ac') renderControls(); else if(t==='setup') renderSetup(); else if(t==='log') renderLog(); else update();
     window.scrollTo(0,0);
   }
 
@@ -523,6 +727,7 @@ select.field{appearance:none;-webkit-appearance:none;background-image:linear-gra
       S.startMode='now';update();
     });
     $('goCalc').addEventListener('click',function(){showTab('calc')});
+    bindLog();
     $('seg').addEventListener('click',function(e){var b=e.target.closest('[data-p]');if(!b)return;S.period=b.dataset.p;update()});
     $('compare').addEventListener('click',function(e){
       var b=e.target.closest('[data-st]');if(!b)return;
