@@ -5,8 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>คำนวณค่าไฟ EV</title>
 <meta name="theme-color" content="#0b7f8c">
+<meta name="description" content="คำนวณค่าไฟและเวลาชาร์จรถยนต์ไฟฟ้า เทียบเรทปั๊ม On-Peak / Off-Peak">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="ค่าไฟ EV">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="คำนวณค่าไฟ EV">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
@@ -555,6 +561,9 @@ select.field{appearance:none;-webkit-appearance:none;background-image:linear-gra
   var hot=window.claude&&window.claude.hot;
   if(hot&&hot.ready) hot.ready(start); else start((hot&&hot.data)||{});
 })();
+if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
+  window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
+}
 </script>
 </body>
 </html>
